@@ -84,6 +84,11 @@ def _norm(c):
     return str(c).strip().lower().replace("\n", " ").replace("\r", "")
 
 
+def _key(c):
+    """Loose match key: spaces/underscores/hyphens collapse so LOAN_NO ≈ loan no."""
+    return re.sub(r"[\s_\-]+", "", _norm(c))
+
+
 def _clean(v):
     if v is None:
         return ""
@@ -169,14 +174,22 @@ def is_person_column(col):
 
 def find_col(columns, *candidates):
     lower = {_norm(c): c for c in columns}
+    compact = {_key(c): c for c in columns}
     for name in candidates:
         key = _norm(name)
         if key in lower:
             return lower[key]
+        ck = _key(name)
+        if ck in compact:
+            return compact[ck]
     for name in candidates:
         key = _norm(name)
         for lc, orig in lower.items():
             if key in lc:
+                return orig
+        ck = _key(name)
+        for lc, orig in compact.items():
+            if ck and ck in lc:
                 return orig
     return None
 
@@ -202,9 +215,25 @@ def detect_person_slots(columns):
     max_n = detect_max_slot(cols)
     slots = []
 
+    # Shared mobile column (e.g. Contact_Number) when mobile_1 / mobile_2 are absent
+    shared_mobile = (
+        lower.get("contact_number")
+        or lower.get("contact number")
+        or lower.get("mobile")
+        or lower.get("mobile_no")
+        or lower.get("mobile no")
+        or find_col(cols, "contact_number", "contact number", "mobile", "mobile_no")
+    )
+
     for n in range(1, max_n + 1):
         name_col = lower.get(f"name_{n}")
         addr_col = lower.get(f"address_{n}") or lower.get(f"final_add_{n}")
+        mobile_col = (
+            lower.get(f"mobile_{n}")
+            or lower.get(f"mobile_no_{n}")
+            or lower.get(f"contact_number_{n}")
+            or shared_mobile
+        )
         slots.append({
             "index": n,
             "name": name_col,
@@ -212,7 +241,7 @@ def detect_person_slots(columns):
             "state": lower.get(f"state_{n}"),
             "city": lower.get(f"city_{n}"),
             "pin": lower.get(f"pin_{n}") or lower.get(f"p_{n}"),
-            "mobile": lower.get(f"mobile_{n}") or lower.get(f"mobile_no_{n}"),
+            "mobile": mobile_col,
             "sr": lower.get(f"sr_{n}"),
             "b": lower.get(f"b_{n}"),
             "p": lower.get(f"p_{n}") or lower.get(f"pin_{n}"),
@@ -474,7 +503,8 @@ def transform_rbl_data(
 
     group_key = find_col(
         df.columns,
-        "loan account no", "loan_account_no", "loan no", "ref_no", "cust id", "cust_id",
+        "loan account no", "loan_account_no", "loan no", "loan_no",
+        "ref_no", "cust id", "cust_id",
     )
     sr_col = find_col(df.columns, "sr no", "srno", "sr_no", "s.no", "s no", "SrNo")
 
@@ -531,6 +561,7 @@ def transform_rbl_data(
                 b_val = ""
 
             base_vals = [_clean(row[c]) for c in selected_cols]
+            loan_val = _clean(row[group_key]) if group_key else ""
             rec = (
                 [unique_id]
                 + base_vals
@@ -538,6 +569,7 @@ def transform_rbl_data(
                     details_val, name, final_add, state_val, city_val, mobile_val,
                     sr_val, barcode_val, b_val, pin_val, count_val,
                     1 if needs_barcode else 0,
+                    loan_val,
                 ]
             )
             row_people.append(rec)
@@ -548,24 +580,22 @@ def transform_rbl_data(
         if n:
             grouped.setdefault(n, []).extend(row_people)
 
-    cols_out = ["Unique_ID"] + selected_cols + GROUP_COLS + ["needs_barcode"]
+    cols_out = (
+        ["Unique_ID"] + selected_cols + GROUP_COLS + ["needs_barcode", "ref_no"]
+    )
     consolidated = pd.DataFrame(transformed, columns=cols_out)
-
-    # Add ref_no helper for pivot (loan account / cust id)
-    if group_key and group_key in consolidated.columns:
-        consolidated["ref_no"] = consolidated[group_key]
 
     main_path = os.path.join(out_dir, "main.xlsx")
     consolidated.to_excel(main_path, index=False)
     log_fn(f"  ✅ main.xlsx → {len(consolidated):,} rows")
     if group_key:
-        log_fn(f"  Group key → {group_key}")
+        log_fn(f"  Group key → {group_key} (ref_no)")
+    else:
+        log_fn("  ⚠ No LOAN_NO / loan account column — pivot may not explode correctly")
 
     for group_count, data in grouped.items():
         fname = f"transformed_data_{group_count}_names.xlsx"
         part = pd.DataFrame(data, columns=cols_out)
-        if group_key and group_key in part.columns:
-            part["ref_no"] = part[group_key]
         part.to_excel(os.path.join(out_dir, fname), index=False)
         log_fn(f"  ✅ {fname} → {len(part):,} rows")
 
@@ -727,10 +757,13 @@ def pivot_and_sort(sticker_path, out_dir, selected_cols, first_col, max_groups, 
     if group_col not in df.columns:
         group_col = find_col(
             df.columns,
-            "loan account no", "loan_account_no", "loan no", "cust id", "unique_id",
+            "loan account no", "loan_account_no", "loan no", "loan_no",
+            "cust id", "cust_id", "unique_id",
         )
     if not group_col:
-        raise ValueError("No group column for pivot (need loan account no / ref_no).")
+        raise ValueError(
+            "No group column for pivot (need LOAN_NO / loan account no / ref_no)."
+        )
 
     fixed_header = ["unique_id"] + [c for c in selected_cols if c != "unique_id"]
     # keep ref_no in fixed if present

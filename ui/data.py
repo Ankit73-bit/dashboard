@@ -170,11 +170,11 @@ GROUPS = [
     },
     {
         "title":       "PDF Tools",
-        "description": "Watermark, generate, merge, compress, split/rename, remove pages, strip overflow pages, split/zip, match tracking, and Excel-mapped merge.",
+        "description": "Watermark, generate, merge, compress, split/rename, split by loan no, remove pages, strip overflow pages, split/zip, match tracking, and Excel-mapped merge.",
         "icon":        "📄",
         "accent":      C["purple"],
         "tag":         "PDF",
-        "count":       "10 tools",
+        "count":       "11 tools",
         "tools": [
                 {
                     "title":       "PDF Watermark",
@@ -398,6 +398,30 @@ GROUPS = [
                             "If a PDF has no overflow pages it is copied as-is.",
                         ],
                         "output": "Desktop\\OUTPUT\\PDF_Remove_Overflow_Pages\\YYYY-MM-DD_HH-MM-SS\\",
+                    },
+                },
+                {
+                    "title":       "Split by Loan Account No.",
+                    "sample":      None,
+                    "description": "Split multi-notice PDFs (variable pages) and name each file from the SCHEDULE-1 Loan Account No.",
+                    "icon":        "📑",
+                    "accent":      C["purple"],
+                    "tag":         "PDF · Split",
+                    "script":      os.path.join(SCRIPTS, "pdf_split_by_loan_no.py"),
+                    "docs": {
+                        "what": "Splits a combined notice PDF into one file per notice. Notices are detected by REF: on the first page (page count can vary). The Loan Account No. is read from the SCHEDULE-1 table and used as the filename (e.g. 1123605.pdf).",
+                        "when": "Use for CFM / SARFAESI demand-notice packs where each account’s notice ends with a SCHEDULE-1 credit-facilities table containing the loan account number.",
+                        "steps": [
+                            ("Open the tool", "Click 'Launch →' on the Split by Loan Account No. card under PDF Tools."),
+                            ("Add File or Folder", "Use 'File…' for one or more PDFs, or 'Folder…' for every PDF in a directory."),
+                            ("Click Split by Loan No.", "Each notice is saved as <loan_account_no>.pdf with a split_by_loan_log.csv."),
+                        ],
+                        "tips": [
+                            "Page count per notice can vary — boundaries follow REF:, not a fixed page size.",
+                            "If a notice has no readable Loan Account No., it is saved as Unknown_N.pdf.",
+                            "Duplicate loan numbers get a _1, _2 suffix.",
+                        ],
+                        "output": "Desktop\\OUTPUT\\PDF_Split_By_Loan_No\\YYYY-MM-DD_HH-MM-SS\\",
                     },
                 },
                 {
