@@ -174,7 +174,7 @@ GROUPS = [
         "icon":        "📄",
         "accent":      C["purple"],
         "tag":         "PDF",
-        "count":       "11 tools",
+        "count":       "12 tools",
         "tools": [
                 {
                     "title":       "PDF Watermark",
@@ -232,6 +232,35 @@ GROUPS = [
                             "Original files are never modified.",
                         ],
                         "output": "Desktop\\OUTPUT\\PDF_Merger\\YYYY-MM-DD_HH-MM-SS\\",
+                    },
+                },
+                {
+                    "title":       "Smart PDF Merger",
+                    "sample":      None,
+                    "description": "Merge PDFs normally (files/folders) or in Excel column order — cell value must match the PDF file name.",
+                    "icon":        "📚",
+                    "accent":      C["purple"],
+                    "tag":         "PDF · Merge · Excel",
+                    "script":      os.path.join(SCRIPTS, "pdf_merge_smart.py"),
+                    "docs": {
+                        "what": "Two merge modes in one tool. Normal: add PDF files and/or folders, choose sort order, optional reverse and bookmarks. Excel order: pick a column; each row’s value is matched to a PDF file name in a folder, then merged in that row order. Writes merge_log.csv and missing.txt when rows have no PDF.",
+                        "when": "Use Normal for a quick combine. Use Excel order when print/dispatch sequence is defined in a spreadsheet (loan no, barcode, SR no, etc.).",
+                        "steps": [
+                            ("Open the tool", "Click 'Launch →' on the Smart PDF Merger card under PDF Tools."),
+                            ("Choose mode", "Normal — files/folders, or Excel order — match column to filename."),
+                            ("Normal", "Add Files and/or Folder, set sort (name/date/as added), optional reverse."),
+                            ("Excel", "Browse Excel + sheet + match column, browse the PDF folder, pick Exact / Contains / Starts with."),
+                            ("Output options", "Set filename and optionally keep bookmarks (outline per source PDF)."),
+                            ("Click Merge PDFs", "One combined PDF is saved under Desktop\\OUTPUT\\PDF_Merge_Smart."),
+                        ],
+                        "tips": [
+                            "Exact name: 1123605 matches 1123605.pdf.",
+                            "Contains is useful when files have prefixes/suffixes around the ID.",
+                            "Skip missing keeps going and lists gaps in missing.txt.",
+                            "Duplicate Excel values only include the PDF once.",
+                            "The older 'PDF Merger' card is still available for a simpler file/folder-only merge.",
+                        ],
+                        "output": "Desktop\\OUTPUT\\PDF_Merge_Smart\\YYYY-MM-DD_HH-MM-SS\\",
                     },
                 },
                 {
